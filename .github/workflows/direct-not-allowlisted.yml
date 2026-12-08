@@ -1,0 +1,27 @@
+name: direct-not-allowlisted
+on:  # yamllint disable-line rule:truthy
+  push:
+    branches: [gha-needs-skip-test]
+permissions:
+  contents: read
+jobs:
+  runner-info:
+    if: ${{ !inputs.is-workflow-call }}
+    runs-on: ["ubuntu-slim"]
+    outputs:
+      runner-type: ${{ steps.pick.outputs.runner-type }}
+    steps:
+      - id: pick
+        run: echo 'runner-type=["ubuntu-22.04"]' >> "$GITHUB_OUTPUT"
+  build-and-publish-registry:
+    needs: [runner-info]
+    if: >
+      needs.runner-info.result != 'failure' && !cancelled() && (
+      inputs.is-workflow-call ||
+      contains(fromJSON('[
+        "someone-else"
+        ]'), github.event.sender.login))
+    runs-on: >-
+      ${{ format(fromJSON(inputs.runner-type || needs.runner-info.outputs.runner-type)[0], '8+16', '32+64') }}
+    steps:
+      - run: echo "RAN on runner ${{ runner.name }} label-input=${{ inputs.runner-type }} from-runner-info=${{ needs.runner-info.outputs.runner-type }}"
